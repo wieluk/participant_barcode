@@ -26,4 +26,4 @@ echo "Installing dependencies..."
 uv pip install -r "$(dirname "$0")/requirements.txt"
 
 echo "Setup complete!"
-echo "To start the application, run: source venv/bin/activate && python app.py"
+echo "To start the application, run: source venv/bin/activate && python participant_barcode_app.py"

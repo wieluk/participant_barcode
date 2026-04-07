@@ -46,5 +46,5 @@ if %errorlevel% neq 0 (
 
 echo.
 echo Setup complete!
-echo To start the application, run: venv\Scripts\activate.bat ^&^& python app.py
+echo To start the application, run: venv\Scripts\activate.bat ^&^& python participant_barcode_app.py
 pause

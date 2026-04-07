@@ -1,18 +1,17 @@
 {% extends "base.html" %}
 
-{% block title %}Barcode PDF Generator{% endblock %}
+{% block title %}Participant Barcode Tool{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-lg-8">
         <div class="text-center mb-5">
-            <h2 class="mb-3">Barcode PDF Generator</h2>
-            <p class="lead text-muted">Generate participant information sheets with barcodes.</p>
+            <h2 class="mb-3">Participant Barcode Tool</h2>
+            <p class="lead text-muted">Generate participant information sheets with BIDS-style Code128 barcodes.</p>
         </div>
 
         <form id="generateForm" action="/generate" method="POST" enctype="multipart/form-data">
             <div class="row g-4">
-                <!-- Language Selection -->
                 <div class="col-md-12">
                     <div class="card feature-card">
                         <div class="card-body">
@@ -20,7 +19,7 @@
                                 <i class="fas fa-globe text-primary me-2"></i>
                                 Select Language
                             </h5>
-                            <select class="form-select" id="languageSelect" name="language" required>
+                            <select class="form-select" id="languageSelect" name="language">
                                 {% for lang in languages.keys() %}
                                 <option value="{{ lang }}">{{ lang.upper() }}</option>
                                 {% endfor %}
@@ -29,7 +28,6 @@
                     </div>
                 </div>
 
-                <!-- Template Selection -->
                 <div class="col-md-12">
                     <div class="card feature-card">
                         <div class="card-body">
@@ -37,33 +35,63 @@
                                 <i class="fas fa-file-alt text-primary me-2"></i>
                                 Choose Template
                             </h5>
-                            <select class="form-select" id="templateSelect" name="template" required>
+                            <select class="form-select" id="templateSelect" name="template">
                                 <!-- Populated by JavaScript -->
                             </select>
+                            <div class="mt-3">
+                                <label class="form-label">Or pick a custom <code>.tex</code> template</label>
+                                <input type="file" class="form-control" name="template_file" id="templateFile" accept=".tex">
+                                <div class="form-text">Use this if your study uses a template outside the bundled library.</div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Input Selection -->
                 <div class="col-md-12">
                     <div class="card feature-card">
                         <div class="card-body">
                             <h5 class="card-title">
                                 <i class="fas fa-barcode text-primary me-2"></i>
-                                Barcode List
+                                Participant IDs
                             </h5>
                             <div class="mb-3">
-                                <label class="form-label">Upload File (one ID per line, .txt only)</label>
+                                <label class="form-label">Study prefix (optional, 3 digits)</label>
+                                <input
+                                    type="text"
+                                    class="form-control"
+                                    name="study_prefix"
+                                    id="studyPrefix"
+                                    maxlength="3"
+                                    inputmode="numeric"
+                                    placeholder="142"
+                                >
+                                <div class="form-text">IDs must follow BIDS format like <code>sub-142g4fdt</code> and are fixed to exactly 8 characters after <code>sub-</code>.</div>
+                            </div>
+                            <div class="border rounded p-3 bg-light mb-3">
+                                <label class="form-label fw-semibold">Auto-create subject IDs</label>
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-6">
+                                        <label class="form-label small">Nr. of IDs</label>
+                                        <input type="number" class="form-control" id="idCount" min="1" max="500" value="10">
+                                    </div>
+                                    <div class="col-md-6 d-grid">
+                                        <button type="button" class="btn btn-outline-primary" id="autoGenerateBtn">
+                                            <i class="fas fa-wand-magic-sparkles me-1"></i>Auto-create IDs
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="form-text">Enter a valid 3-digit study prefix first. New IDs use that prefix plus a fixed 5-character suffix.</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Upload File (one BIDS ID or random suffix per line, <code>.txt</code> only)</label>
                                 <input type="file" class="form-control" name="barcode_file" id="barcodeFile" accept=".txt">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Or Paste IDs here</label>
-                                <div class="input-group">
-                                    <textarea class="form-control" name="barcodes" id="barcodeTextArea" rows="5" placeholder="ID001&#10;ID002&#10;..."></textarea>
-                                </div>
-                                <div class="mt-2">
+                                <label class="form-label">Or paste IDs / suffixes here</label>
+                                <textarea class="form-control" name="barcodes" id="barcodeTextArea" rows="5" placeholder="g4fdt&#10;k82lm&#10;sub-142x7c91"></textarea>
+                                <div class="mt-2 d-flex gap-2 flex-wrap">
                                     <button type="button" class="btn btn-outline-info btn-sm" id="validateBtn">
-                                        <i class="fas fa-check-circle me-1"></i>Validate Codes
+                                        <i class="fas fa-check-circle me-1"></i>Validate BIDS IDs
                                     </button>
                                 </div>
                             </div>
@@ -72,7 +100,6 @@
                     </div>
                 </div>
 
-                <!-- Output Selection -->
                 <div class="col-md-12">
                     <div class="card feature-card">
                         <div class="card-body">
@@ -88,9 +115,10 @@
                             </div>
                             <div id="folderSelectionSection">
                                 <div class="mb-3">
-                                    <label class="form-label">Choose Folder</label>
+                                    <label class="form-label">Choose or auto-create folder</label>
                                     <div class="input-group">
                                         <select class="form-select" name="output_folder" id="outputFolderSelect">
+                                            <option value="">Auto-create study folder</option>
                                             {% for folder in output_folders %}
                                             <option value="{{ folder }}">{{ folder }}</option>
                                             {% endfor %}
@@ -103,7 +131,6 @@
                     </div>
                 </div>
 
-                <!-- Action Button -->
                 <div class="col-md-12 text-center">
                     <button type="submit" class="btn btn-primary btn-lg px-5" id="generateBtn">
                         <i class="fas fa-cog fa-spin me-2 d-none" id="generateSpinner"></i>
@@ -111,7 +138,6 @@
                     </button>
                 </div>
 
-                <!-- Status Panel -->
                 <div class="col-md-12 d-none" id="statusPanel">
                     <div class="card feature-card">
                         <div class="card-body">
@@ -125,7 +151,6 @@
     </div>
 </div>
 
-<!-- New Folder Modal -->
 <div class="modal fade" id="newFolderModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -147,39 +172,21 @@
 
 {% block scripts %}
 <script>
-    // Language and template data from Jinja2
     const languagesData = {
         {% for lang, templates in languages.items() %}
         '{{ lang }}': [{% for template in templates %}'{{ template }}'{{ "," if not loop.last }}{% endfor %}],
         {% endfor %}
     };
 
+    const form = document.getElementById('generateForm');
     const languageSelect = document.getElementById('languageSelect');
     const templateSelect = document.getElementById('templateSelect');
-    
-    // Function to update template options based on selected language
-    function updateTemplates() {
-        const selectedLang = languageSelect.value;
-        const templates = languagesData[selectedLang] || [];
-        
-        templateSelect.innerHTML = '';
-        templates.forEach(template => {
-            const option = document.createElement('option');
-            option.value = template;
-            option.textContent = template;
-            templateSelect.appendChild(option);
-        });
-    }
-    
-    // Update templates on language change
-    languageSelect.addEventListener('change', updateTemplates);
-    
-    // Initialize templates on page load
-    updateTemplates();
-
-    const form = document.getElementById('generateForm');
+    const templateFile = document.getElementById('templateFile');
+    const studyPrefixInput = document.getElementById('studyPrefix');
     const justDownload = document.getElementById('justDownload');
     const folderSection = document.getElementById('folderSelectionSection');
+    const idCountInput = document.getElementById('idCount');
+    const autoGenerateBtn = document.getElementById('autoGenerateBtn');
     const generateBtn = document.getElementById('generateBtn');
     const spinner = document.getElementById('generateSpinner');
     const statusPanel = document.getElementById('statusPanel');
@@ -188,44 +195,151 @@
     const barcodeFile = document.getElementById('barcodeFile');
     const validateBtn = document.getElementById('validateBtn');
     const validationFeedback = document.getElementById('validationFeedback');
-    
-    // Validation function
-    function validateIDs(codeString) {
-        if (!codeString.trim()) return { valid: true, errors: [], count: 0, codes: [] };
-        
-        const codes = codeString.split('\n').map(c => c.trim()).filter(c => c.length > 0);
-        const errors = [];
-        const seen = new Set();
-        const validRegex = /^[a-zA-Z0-9_-]+$/; // Letters, numbers, underscore, dash
-        
-        codes.forEach((code, index) => {
-            if (!validRegex.test(code)) {
-                errors.push(`Line ${index + 1}: "${code}" contains invalid characters (no spaces, special chars, or Umlaute allowed).`);
-            }
-            if (seen.has(code)) {
-                errors.push(`Line ${index + 1}: Duplicate ID "${code}" found.`);
-            }
-            seen.add(code);
+    const newFolderBtn = document.getElementById('newFolderBtn');
+    const newFolderModal = new bootstrap.Modal(document.getElementById('newFolderModal'));
+    const saveFolderBtn = document.getElementById('saveFolderBtn');
+    const newFolderNameInput = document.getElementById('newFolderName');
+    const outputFolderSelect = document.getElementById('outputFolderSelect');
+
+    function hasValidStudyPrefix() {
+        return /^\d{3}$/.test(studyPrefixInput.value.trim());
+    }
+
+    function updateAutoGenerateState() {
+        autoGenerateBtn.disabled = !hasValidStudyPrefix();
+    }
+
+    function updateTemplates() {
+        const selectedLang = languageSelect.value;
+        const templates = languagesData[selectedLang] || [];
+
+        templateSelect.innerHTML = '';
+        templates.forEach(template => {
+            const option = document.createElement('option');
+            option.value = template;
+            option.textContent = template;
+            templateSelect.appendChild(option);
         });
-        
+    }
+
+    function toggleTemplateInputs() {
+        const usingCustomTemplate = templateFile.files.length > 0;
+        languageSelect.disabled = usingCustomTemplate;
+        templateSelect.disabled = usingCustomTemplate;
+    }
+
+    function validateIDs(codeString, studyPrefix = '') {
+        const trimmedCodes = codeString.trim();
+        const prefix = studyPrefix.trim();
+        const errors = [];
+
+        if (!trimmedCodes) {
+            if (prefix && !/^\d{3}$/.test(prefix)) {
+                errors.push('Study prefix must be exactly 3 digits, for example 142.');
+            }
+            return { valid: errors.length === 0, errors, count: 0, codes: [] };
+        }
+
+        if (prefix && !/^\d{3}$/.test(prefix)) {
+            errors.push('Study prefix must be exactly 3 digits, for example 142.');
+        }
+
+        const codes = trimmedCodes.split(/\r?\n/).map(code => code.trim()).filter(Boolean);
+        const normalizedCodes = [];
+        const seen = new Set();
+        const validBodyRegex = /^[A-Za-z0-9]+$/;
+        const requiredLabelLength = 8;
+
+        codes.forEach((code, index) => {
+            const originalCode = code;
+            let candidate = code.toLowerCase().startsWith('sub-') ? code.slice(4) : code;
+
+            if (!validBodyRegex.test(candidate)) {
+                errors.push(`Line ${index + 1}: "${originalCode}" is not BIDS-compatible. Use letters and numbers only.`);
+                return;
+            }
+
+            if (prefix) {
+                if (originalCode.toLowerCase().startsWith('sub-') && !candidate.startsWith(prefix)) {
+                    errors.push(`Line ${index + 1}: "${originalCode}" does not match study prefix ${prefix}.`);
+                    return;
+                }
+                if (!candidate.startsWith(prefix)) {
+                    candidate = `${prefix}${candidate}`;
+                }
+            }
+
+            if (candidate.length !== requiredLabelLength) {
+                errors.push(`Line ${index + 1}: "${originalCode}" must resolve to exactly ${requiredLabelLength} characters after sub-.`);
+                return;
+            }
+
+            const normalizedCode = `sub-${candidate}`;
+            if (seen.has(normalizedCode)) {
+                errors.push(`Line ${index + 1}: Duplicate ID "${normalizedCode}" found.`);
+                return;
+            }
+
+            seen.add(normalizedCode);
+            normalizedCodes.push(normalizedCode);
+        });
+
         return {
             valid: errors.length === 0,
-            errors: errors,
-                        count: codes.length,
-                        codes: codes
+            errors,
+            count: normalizedCodes.length,
+            codes: normalizedCodes,
         };
     }
 
-        function openBarcodePreview(codes) {
-                if (!codes || codes.length === 0) return;
+    async function autoGenerateIds() {
+        if (!hasValidStudyPrefix()) {
+            alert('Please enter a valid 3-digit study prefix before auto-creating IDs.');
+            return;
+        }
 
-                const preview = window.open('', '_blank', 'width=900,height=700');
-                if (!preview) {
-                        alert('Please allow pop-ups to see the barcode preview.');
-                        return;
-                }
+        autoGenerateBtn.disabled = true;
 
-                const html = `<!DOCTYPE html>
+        try {
+            const existingCodes = barcodeTextArea.value
+                .split(/\r?\n/)
+                .map(code => code.trim())
+                .filter(Boolean);
+
+            const response = await fetch('/generate_ids', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    study_prefix: studyPrefixInput.value,
+                    count: idCountInput.value,
+                    existing_codes: existingCodes,
+                }),
+            });
+            const data = await response.json();
+
+            if (!data.success) {
+                alert('Error generating IDs: ' + data.message);
+                return;
+            }
+
+            const mergedCodes = [...existingCodes, ...data.ids];
+            barcodeTextArea.value = mergedCodes.join('\n');
+            displayValidation(validateIDs(barcodeTextArea.value, studyPrefixInput.value));
+        } finally {
+            autoGenerateBtn.disabled = false;
+        }
+    }
+
+    function openBarcodePreview(codes) {
+        if (!codes || codes.length === 0) return;
+
+        const preview = window.open('', '_blank', 'width=900,height=700');
+        if (!preview) {
+            alert('Please allow pop-ups to see the barcode preview.');
+            return;
+        }
+
+        const html = `<!DOCTYPE html>
 <html><head><title>Barcode Preview</title>
 <style>
     body { font-family: system-ui, -apple-system, sans-serif; padding: 16px; }
@@ -236,7 +350,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"><\/script>
 </head><body>
-    <h3>Barcodes (${codes.length})</h3>
+    <h3>BIDS barcodes (${codes.length})</h3>
     <div id="barcodes"></div>
     <script>
         const codes = __CODES__;
@@ -262,69 +376,75 @@
     <\/script>
 </body></html>`;
 
-                // Inject the actual codes into the placeholder array after creating the HTML
-                const hydratedHtml = html.replace('__CODES__', JSON.stringify(codes));
-                preview.document.write(hydratedHtml);
-                preview.document.close();
-        }
+        preview.document.write(html.replace('__CODES__', JSON.stringify(codes)));
+        preview.document.close();
+    }
 
     function displayValidation(result) {
         validationFeedback.innerHTML = '';
+
         if (result.errors.length > 0) {
             validationFeedback.innerHTML = `
                 <div class="alert alert-danger py-2 px-3 small">
                     <ul class="mb-0">
-                        ${result.errors.map(err => `<li>${err}</li>`).join('')}
+                        ${result.errors.map(error => `<li>${error}</li>`).join('')}
                     </ul>
                 </div>`;
             return false;
-        } else if (result.count > 0) {
+        }
+
+        if (result.count > 0) {
+            const examples = result.codes.slice(0, 3).join(', ');
             validationFeedback.innerHTML = `
                 <div class="alert alert-success py-2 px-3 small mb-0">
-                    <i class="fas fa-check-circle me-1"></i> ${result.count} codes validated successfully.
+                    <i class="fas fa-check-circle me-1"></i>
+                    ${result.count} BIDS IDs validated successfully.${examples ? ` Example: <code>${examples}</code>` : ''}
                 </div>`;
-            return true;
         }
+
         return true;
     }
 
+    languageSelect.addEventListener('change', updateTemplates);
+    templateFile.addEventListener('change', toggleTemplateInputs);
+
+    studyPrefixInput.addEventListener('input', () => {
+        studyPrefixInput.value = studyPrefixInput.value.replace(/\D/g, '').slice(0, 3);
+        updateAutoGenerateState();
+        if (barcodeTextArea.value.trim()) {
+            displayValidation(validateIDs(barcodeTextArea.value, studyPrefixInput.value));
+        }
+    });
+
+    autoGenerateBtn.addEventListener('click', autoGenerateIds);
+
     validateBtn.addEventListener('click', () => {
-        const result = validateIDs(barcodeTextArea.value);
+        const result = validateIDs(barcodeTextArea.value, studyPrefixInput.value);
         if (displayValidation(result)) {
             openBarcodePreview(result.codes);
         }
     });
 
-    barcodeFile.addEventListener('change', (e) => {
-        const file = e.target.files[0];
+    barcodeFile.addEventListener('change', event => {
+        const file = event.target.files[0];
         if (!file) return;
 
         const reader = new FileReader();
-        reader.onload = (event) => {
-            const content = event.target.result;
-            const result = validateIDs(content);
+        reader.onload = loadEvent => {
+            const content = loadEvent.target.result;
+            const result = validateIDs(content, studyPrefixInput.value);
             if (!displayValidation(result)) {
-                // Clear the file if invalid
                 barcodeFile.value = '';
             } else {
-                // Optionally fill the textarea with the content
                 barcodeTextArea.value = content;
             }
         };
         reader.readAsText(file);
     });
 
-    // Toggle folder selection based on download checkbox
     justDownload.addEventListener('change', () => {
         folderSection.style.display = justDownload.checked ? 'none' : 'block';
     });
-
-    // Handle New Folder
-    const newFolderBtn = document.getElementById('newFolderBtn');
-    const newFolderModal = new bootstrap.Modal(document.getElementById('newFolderModal'));
-    const saveFolderBtn = document.getElementById('saveFolderBtn');
-    const newFolderNameInput = document.getElementById('newFolderName');
-    const outputFolderSelect = document.getElementById('outputFolderSelect');
 
     newFolderBtn.addEventListener('click', () => {
         newFolderModal.show();
@@ -337,10 +457,10 @@
         const response = await fetch('/create_folder', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name })
+            body: JSON.stringify({ name }),
         });
         const data = await response.json();
-        
+
         if (data.success) {
             const option = document.createElement('option');
             option.value = name;
@@ -354,23 +474,19 @@
         }
     });
 
-    // Handle Form Submission
-    form.addEventListener('submit', async (e) => {
-        // Run validation before submit
-        const result = validateIDs(barcodeTextArea.value);
+    form.addEventListener('submit', async event => {
+        const result = validateIDs(barcodeTextArea.value, studyPrefixInput.value);
         if (!displayValidation(result)) {
-            e.preventDefault();
+            event.preventDefault();
             alert('Please fix validation errors before generating PDFs.');
             return;
         }
 
         if (justDownload.checked) {
-            // Let the browser handle standard file download
             return;
         }
 
-        e.preventDefault();
-        
+        event.preventDefault();
         generateBtn.disabled = true;
         spinner.classList.remove('d-none');
         statusPanel.classList.remove('d-none');
@@ -379,7 +495,7 @@
         const formData = new FormData(form);
         const response = await fetch('/generate', {
             method: 'POST',
-            body: formData
+            body: formData,
         });
         const data = await response.json();
 
@@ -388,15 +504,19 @@
 
         if (data.success) {
             statusList.innerHTML = '';
-            data.results.forEach(res => {
+            data.results.forEach(resultItem => {
                 const item = document.createElement('div');
-                item.className = res.status === 'success' ? 'success-item' : 'error-item';
-                item.innerHTML = `<strong>${res.id}:</strong> ${res.status === 'success' ? 'Generated' : res.message}`;
+                item.className = resultItem.status === 'success' ? 'success-item' : 'error-item';
+                item.innerHTML = `<strong>${resultItem.id}:</strong> ${resultItem.status === 'success' ? 'Generated' : resultItem.message}`;
                 statusList.appendChild(item);
             });
         } else {
             statusList.innerHTML = `<div class="error-item"><strong>Error:</strong> ${data.message}</div>`;
         }
     });
+
+    updateTemplates();
+    toggleTemplateInputs();
+    updateAutoGenerateState();
 </script>
 {% endblock %}

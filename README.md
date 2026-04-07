@@ -28,7 +28,7 @@ If you prefer running the script directly:
     *   **macOS/Linux**: Run `bash install/install.sh`
 2.  **Start the app**:
     ```bash
-    python app.py
+    python participant_barcode_app.py
     ```
 3.  Open your browser at `http://localhost:5000`.
 
@@ -36,11 +36,13 @@ If you prefer running the script directly:
 
 ## 📖 Using the Web Interface
 
-1.  **Select LaTeX Template**: Choose a template from the dropdown (sourced from `subject_info/`).
-2.  **Enter Participant IDs**:
+1.  **Select LaTeX Template**: Choose a bundled template from the dropdown **or** upload your own `.tex` file.
+2.  **Set Study Prefix (Optional)**: Enter a 3-digit study prefix such as `142` to normalize IDs to BIDS format like `sub-142g4fdt`.
+3.  **Enter or Auto-Create Participant IDs**:
     *   Type or paste IDs directly into the text area (one per line).
     *   **OR** upload a `.txt` file containing the IDs.
-3.  **Generate**: Click "Generate PDFs". The tool will:
+    *   **OR** auto-create a chosen number of random BIDS IDs with a chosen suffix length.
+4.  **Generate**: Click "Generate PDFs". The tool will:
     *   Create unique Code128 barcodes.
     *   Embed them into the LaTeX template.
     *   Compile them into individual PDFs.
@@ -98,10 +100,14 @@ If you prefer manual installation or the automatic installer fails:
 
 For users who prefer the command line or want to automate the process:
 
-1.  Add your list of subject IDs to `barcode_list.txt` (one per line).
+1.  Add your list of subject IDs to `barcode_list.txt` (one per line), or let the CLI auto-create them.
 2.  Run the generation script:
     ```bash
-    python gen_subject_pdf.py
+    python gen_subject_pdf.py --study-prefix 142
+    ```
+    Or auto-create IDs directly:
+    ```bash
+    python gen_subject_pdf.py --study-prefix 142 --generate-count 10 --code-length 5
     ```
 3.  The results will be stored in the `generated_pdfs/` directory.
 
@@ -110,7 +116,7 @@ For users who prefer the command line or want to automate the process:
 ## 🗂️ Project Structure
 
 ```
-├── app.py                    # Main Flask application
+├── participant_barcode_app.py # Main Flask web application
 ├── gen_subject_pdf.py         # Script for CLI usage
 ├── pdf_generator.py           # Core logic for PDF generation
 ├── install/                  # Setup scripts and requirements
@@ -129,10 +135,10 @@ If you want to build your own standalone version:
 
 ```bash
 # Windows
-pyinstaller --noconfirm --onefile --windowed --add-data "templates;templates" --add-data "static;static" --add-data "subject_info;subject_info" --name "ParticipantBarcodeTool" app.py
+pyinstaller --noconfirm --onefile --windowed --add-data "templates;templates" --add-data "static;static" --add-data "subject_info;subject_info" --name "ParticipantBarcodeTool" participant_barcode_app.py
 
 # macOS/Linux
-pyinstaller --noconfirm --onefile --windowed --add-data "templates:templates" --add-data "static:static" --add-data "subject_info:subject_info" --name "ParticipantBarcodeTool" app.py
+pyinstaller --noconfirm --onefile --windowed --add-data "templates:templates" --add-data "static:static" --add-data "subject_info:subject_info" --name "ParticipantBarcodeTool" participant_barcode_app.py
 ```
 
 ---
