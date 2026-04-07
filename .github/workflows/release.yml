@@ -60,17 +60,20 @@ jobs:
     # Sign Windows executable with code signing certificate
     # To enable: Add SIGNING_CERTIFICATE (base64 PFX) and SIGNING_PASSWORD to GitHub Secrets
     - name: Sign Windows executable
-      if: matrix.os == 'windows-latest' && secrets.SIGNING_CERTIFICATE != ''
+      if: matrix.os == 'windows-latest' && env.SIGNING_CERTIFICATE != '' && env.SIGNING_PASSWORD != ''
+      env:
+        SIGNING_CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
+        SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
       shell: pwsh
       run: |
         # Decode certificate from base64 secret
-        $certBytes = [System.Convert]::FromBase64String("${{ secrets.SIGNING_CERTIFICATE }}")
+        $certBytes = [System.Convert]::FromBase64String($env:SIGNING_CERTIFICATE)
         [System.IO.File]::WriteAllBytes("$env:TEMP\cert.pfx", $certBytes)
         
         # Sign the executable with SHA256 and timestamp
         & "C:\Program Files (x86)\Windows Kits\10\bin\10.0.22621.0\x64\signtool.exe" sign `
           /f "$env:TEMP\cert.pfx" `
-          /p "${{ secrets.SIGNING_PASSWORD }}" `
+          /p "$env:SIGNING_PASSWORD" `
           /tr http://timestamp.digicert.com `
           /td sha256 `
           /fd sha256 `

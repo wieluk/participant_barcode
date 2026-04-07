@@ -184,7 +184,12 @@ def generate():
         )
 
         if just_download:
-            archive_base = os.path.join(working_dir, build_output_folder_name(study_prefix or None))
+            archive_base = os.path.join(
+                working_dir,
+                'generated_pdfs',
+                build_output_folder_name(study_prefix or None),
+            )
+            os.makedirs(os.path.dirname(archive_base), exist_ok=True)
             shutil.make_archive(archive_base, 'zip', output_dir)
             return send_file(
                 f'{archive_base}.zip',
