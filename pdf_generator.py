@@ -1,8 +1,11 @@
+import logging
 import os
 import re
 import secrets
 import subprocess
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 from barcode import Code128
 from barcode.writer import ImageWriter
@@ -207,9 +210,14 @@ def generate_pdfs(codes, template_path, output_dir, barcode_dir='barcodes'):
             if not os.path.exists(pdf_path):
                 stdout = result.stdout.decode('utf-8', errors='ignore') if result.stdout else ''
                 stderr = result.stderr.decode('utf-8', errors='ignore') if result.stderr else ''
-                compile_output = (stderr or stdout or 'PDF generation failed').strip()
-                raise Exception(f'PDF not created: {compile_output[:300]}')
+                full_output = stderr or stdout or ''
+                error_lines = [l for l in full_output.splitlines() if l.startswith('!')]
+                compile_output = '\n'.join(error_lines) if error_lines else full_output[-500:].strip()
+                raise Exception(f'PDF not created: {compile_output or "unknown error"}')
 
+            if result.stdout:
+                logger.debug('pdflatex output for %s:\n%s', uid, result.stdout.decode('utf-8', errors='ignore'))
+            logger.info('Generated PDF for %s', uid)
             results.append({'id': uid, 'status': 'success'})
 
             for ext in ['.aux', '.log', '.tex', '.out']:
@@ -217,6 +225,7 @@ def generate_pdfs(codes, template_path, output_dir, barcode_dir='barcodes'):
                 if os.path.exists(file_to_remove):
                     os.remove(file_to_remove)
         except Exception as e:
+            logger.error('Failed to generate PDF for %s: %s', uid, e)
             results.append({'id': uid, 'status': 'error', 'message': str(e)})
 
     return results

@@ -1,0 +1,18 @@
+services:
+  app:
+    container_name: participant_barcode_app
+    build:
+      context: ..
+      dockerfile: container/Containerfile
+    ports:
+      - "5001:5001"
+    # Volume only needed if FORCE_DOWNLOAD is disabled and local saving is used
+    # volumes:
+    #   - ../generated_pdfs:/app/generated_pdfs
+    environment:
+      - HOST=0.0.0.0
+      - PORT=5001
+      - NO_BROWSER=1
+      - FORCE_DOWNLOAD=1
+      - LOG_LEVEL=DEBUG
+    restart: unless-stopped

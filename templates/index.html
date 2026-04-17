@@ -108,12 +108,13 @@
                                 Output Destination
                             </h5>
                             <div class="form-check mb-3">
-                                <input class="form-check-input" type="checkbox" name="just_download" value="true" id="justDownload">
+                                <input class="form-check-input" type="checkbox" name="just_download" value="true" id="justDownload"
+                                    {% if force_download %}checked disabled{% endif %}>
                                 <label class="form-check-label" for="justDownload">
                                     Just download as ZIP
                                 </label>
                             </div>
-                            <div id="folderSelectionSection">
+                            <div id="folderSelectionSection" {% if force_download %}style="display:none"{% endif %}>
                                 <div class="mb-3">
                                     <label class="form-label">Choose or auto-create folder</label>
                                     <div class="input-group">

@@ -96,6 +96,40 @@ If you prefer manual installation or the automatic installer fails:
 
 ---
 
+## Container Deployment
+
+### Option 1 — Build from source
+
+```bash
+cd container
+docker compose up
+```
+
+### Option 2 — Pull pre-built image
+
+```yaml
+services:
+  app:
+    container_name: participant_barcode_app
+    image: ghcr.io/mri-lab-graz/participant_barcode:latest
+    ports:
+      - "5001:5001"
+    # Volume only needed if FORCE_DOWNLOAD=0 and local saving is used
+    # volumes:
+    #   - ../generated_pdfs:/app/generated_pdfs
+    environment:
+      - HOST=0.0.0.0
+      - PORT=5001
+      - NO_BROWSER=1
+      - FORCE_DOWNLOAD=1
+      - LOG_LEVEL=INFO
+    restart: unless-stopped
+```
+
+The app will be available at `http://localhost:5001`.
+
+---
+
 ## 🖥️ Terminal Usage (Advanced)
 
 For users who prefer the command line or want to automate the process:

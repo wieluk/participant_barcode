@@ -1,0 +1,13 @@
+# Ignore everything, then allowlist only what the app needs
+venv/
+**
+
+!participant_barcode_app.py
+!gen_subject_pdf.py
+!pdf_generator.py
+
+!install/requirements.txt
+
+!templates/
+!static/
+!subject_info/

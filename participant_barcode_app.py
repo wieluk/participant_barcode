@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import shutil
@@ -24,8 +25,24 @@ from pdf_generator import (
     prepare_subject_ids,
 )
 
+logging.basicConfig(
+    stream=sys.stdout,
+    level=os.environ.get('LOG_LEVEL', 'INFO').upper(),
+    format='%(asctime)s %(levelname)s %(name)s: %(message)s',
+    datefmt='%Y-%m-%dT%H:%M:%S',
+)
+logger = logging.getLogger(__name__)
+
 app = Flask(__name__)
 FOLDER_NAME_PATTERN = re.compile(r'^[A-Za-z0-9._-]+$')
+
+
+FORCE_DOWNLOAD = bool(os.environ.get('FORCE_DOWNLOAD'))
+
+
+@app.context_processor
+def inject_docker_mode():
+    return {'docker_mode': bool(os.environ.get('NO_BROWSER')), 'force_download': FORCE_DOWNLOAD}
 
 
 def get_resource_path(relative_path):
@@ -129,7 +146,7 @@ def generate():
     barcode_file = request.files.get('barcode_file')
     template_file = request.files.get('template_file')
     output_folder_name = data.get('output_folder', '').strip()
-    just_download = data.get('just_download') == 'true'
+    just_download = FORCE_DOWNLOAD or data.get('just_download') == 'true'
 
     try:
         raw_codes = []
@@ -176,12 +193,20 @@ def generate():
         else:
             output_dir = os.path.join(working_dir, 'generated_pdfs', output_folder_name)
 
+        logger.info(
+            'Generating PDFs for %d subject(s), template=%s',
+            len(codes),
+            os.path.basename(template_path),
+        )
         results = generate_pdfs(
             codes,
             template_path,
             output_dir,
             barcode_dir=os.path.join(working_dir, 'barcodes'),
         )
+        ok = sum(1 for r in results if r['status'] == 'success')
+        failed = len(results) - ok
+        logger.info('PDF generation done: %d succeeded, %d failed', ok, failed)
 
         if just_download:
             archive_base = os.path.join(
@@ -236,7 +261,7 @@ def create_folder():
 @app.route('/shutdown', methods=['POST'])
 def shutdown():
     """Shutdown the Flask server after a short delay to allow the response to send."""
-    print('Shutdown requested...')
+    logger.info('Shutdown requested')
 
     def kill_server():
         threading.Timer(0.5, lambda: os._exit(0)).start()
@@ -258,24 +283,26 @@ def open_browser(url):
 
 
 if __name__ == '__main__':
-    host = '127.0.0.1'
-    port = 5001
+    host = os.environ.get('HOST', '127.0.0.1')
+    port = int(os.environ.get('PORT', '5001'))
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         if s.connect_ex((host, port)) == 0:
-            print(f' * Port {port} is in use, finding a free port...')
+            logger.warning('Port %d is in use, finding a free port...', port)
             port = find_free_port(host)
 
     url = f'http://{host}:{port}'
-    print(f' * Starting server at {url}')
+    display_url = f'http://localhost:{port}' if host == '0.0.0.0' else url
+    logger.info('Starting server at %s', display_url)
 
-    open_browser(url)
+    if not os.environ.get('NO_BROWSER'):
+        open_browser(url)
 
     try:
         serve(app, host=host, port=port)
     except KeyboardInterrupt:
-        print('\nStopping server...')
+        logger.info('Server stopped')
         sys.exit(0)
     except Exception as e:
-        print(f'Error starting server: {e}')
+        logger.error('Error starting server: %s', e)
         sys.exit(1)
